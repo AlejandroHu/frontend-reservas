@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { reservasService } from "../services/reservasService";
 import { SERVICIOS, calcularHorasLibres, fechaLocalISO } from "../utils/horarios";
 
 const ESTADO_INICIAL = {
@@ -12,7 +11,7 @@ const ESTADO_INICIAL = {
 const estiloLabel = { display: 'block', marginBottom: '6px', fontSize: '14px', fontWeight: '500', color: '#334155' };
 const estiloCampo = { width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', boxSizing: 'border-box' };
 
-export function FormularioReserva({ onReservaCreada, reservaAEditar, onCancelarEdicion, onNotificar, reservas = [] }) {
+export function FormularioReserva({ reservas = [], reservaAEditar, onGuardar, onCancelarEdicion, onNotificar }) {
   const [formData, setFormData] = useState(ESTADO_INICIAL);
   const [enviando, setEnviando] = useState(false);
 
@@ -56,15 +55,9 @@ export function FormularioReserva({ onReservaCreada, reservaAEditar, onCancelarE
 
     setEnviando(true);
     try {
-      if (esEdicion) {
-        await reservasService.update(formData.id, datos);
-        onNotificar?.('Reserva actualizada correctamente', 'exito');
-      } else {
-        await reservasService.create(datos);
-        onNotificar?.('Reserva confirmada', 'exito');
-      }
+      await onGuardar(datos);
+      onNotificar?.(esEdicion ? 'Reserva actualizada correctamente' : 'Reserva confirmada', 'exito');
       setFormData(ESTADO_INICIAL);
-      onReservaCreada?.();
     } catch (error) {
       onNotificar?.(error.message, 'error');
     } finally {

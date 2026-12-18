@@ -1,67 +1,59 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { FormularioReserva } from "./components/FormularioReserva";
 import { ListaReservas } from "./components/ListaReservas";
 import { Toast } from "./components/Toast";
-import { reservasService } from "./services/reservasService"; // Importamos el servicio
-import { useEffect } from "react";
+import { useReservas } from "./hooks/useReservas";
 
 export default function App() {
-  const [recargar, setRecargar] = useState(false);
-  // Nuevo estado para guardar temporalmente la reserva que el usuario quiere modificar
+  const { reservas, cargando, error, crear, actualizar, eliminar } = useReservas();
   const [reservaAEditar, setReservaAEditar] = useState(null);
-
-  // Estado para controlar la notificación flotante
-  const [notificacion, setNotificacion] = useState(null); 
-  // Estructura esperada: { mensaje: "...", tipo: "exito" | "error" }
-
-  // 1. Estado para guardar la lista de reservas en App
-  const [reservas, setReservas] = useState([]);
-
-  // 2. Función para cargar las reservas desde la API
-  const obtenerReservas = async () => {
-    try {
-      const data = await reservasService.getAll();
-      setReservas(data);
-    } catch (error) {
-      console.error("Error al obtener reservas:", error);
-    }
-  };
-
-  // 3. Cargamos la lista al iniciar o al cambiar 'recargar'
-  useEffect(() => {
-    obtenerReservas();
-  }, [recargar]);
+  const [notificacion, setNotificacion] = useState(null);
 
   const mostrarNotificacion = (mensaje, tipo = "exito") => {
-    setNotificacion({ mensaje, tipo });
+    setNotificacion({ id: Date.now(), mensaje, tipo });
   };
 
-  const actualizarLista = () => {
-    setRecargar((prev) => !prev);
-    setReservaAEditar(null); // Limpiamos el formulario tras guardar o actualizar
+  const cerrarNotificacion = useCallback(() => setNotificacion(null), []);
+
+  const guardarReserva = async (datos) => {
+    if (reservaAEditar) {
+      await actualizar(reservaAEditar.id, datos);
+    } else {
+      await crear(datos);
+    }
+    setReservaAEditar(null);
+  };
+
+  const eliminarReserva = async (id) => {
+    await eliminar(id);
+    if (reservaAEditar?.id === id) {
+      setReservaAEditar(null);
+    }
   };
 
   return (
     <div style={{ maxWidth: '420px', margin: '40px auto', fontFamily: 'system-ui, sans-serif', display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <FormularioReserva 
-        onReservaCreada={actualizarLista} 
+      <FormularioReserva
+        reservas={reservas}
         reservaAEditar={reservaAEditar}
+        onGuardar={guardarReserva}
         onCancelarEdicion={() => setReservaAEditar(null)}
         onNotificar={mostrarNotificacion}
-        reservas={reservas} // <-- PASAMOS LAS RESERVAS AQUÍ
-        />
-      <ListaReservas 
-        recargar={recargar} 
-        onEditarReserva={(reserva) => setReservaAEditar(reserva)}
-        onNotificar={mostrarNotificacion}
-        onReservaEliminada={actualizarLista}
       />
-      {/* Renderizado condicional de la notificación */}
+      <ListaReservas
+        reservas={reservas}
+        cargando={cargando}
+        error={error}
+        onEditar={setReservaAEditar}
+        onEliminar={eliminarReserva}
+        onNotificar={mostrarNotificacion}
+      />
       {notificacion && (
         <Toast
+          key={notificacion.id}
           mensaje={notificacion.mensaje}
           tipo={notificacion.tipo}
-          onClose={() => setNotificacion(null)}
+          onClose={cerrarNotificacion}
         />
       )}
     </div>

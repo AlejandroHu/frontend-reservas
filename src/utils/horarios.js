@@ -49,3 +49,21 @@ export function calcularHorasLibres({ fecha, servicio, reservas, idExcluido = nu
   }
   return libres;
 }
+export function horaLocal(fecha = new Date()) {
+  return `${String(fecha.getHours()).padStart(2, '0')}:${String(fecha.getMinutes()).padStart(2, '0')}`;
+}
+
+export function esReservaPasada(reserva, ahora = new Date()) {
+  const hoy = fechaLocalISO(ahora);
+  return reserva.fecha < hoy || (reserva.fecha === hoy && reserva.hora <= horaLocal(ahora));
+}
+
+// "2026-12-22" -> "mar, 22 dic"
+export function formatearFecha(fechaISO) {
+  const [anio, mes, dia] = fechaISO.split('-').map(Number);
+  return new Date(anio, mes - 1, dia).toLocaleDateString('es-ES', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short'
+  });
+}
