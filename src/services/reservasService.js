@@ -1,49 +1,60 @@
-const API_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/reservas';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api';
+const RESERVAS_URL = `${API_BASE_URL}/reservas`;
+
+export class ApiError extends Error {
+  constructor(mensaje, status, errores = {}) {
+    super(mensaje);
+    this.name = 'ApiError';
+    this.status = status;
+    this.errores = errores;
+  }
+}
+
+async function peticion(url, opciones = {}) {
+  let respuesta;
+  try {
+    respuesta = await fetch(url, {
+      ...opciones,
+      headers: { 'Content-Type': 'application/json', ...opciones.headers },
+    });
+  } catch {
+    throw new ApiError('No se pudo conectar con el servidor. Comprueba que el backend está arrancado.', 0);
+  }
+
+  if (respuesta.status === 204) {
+    return null;
+  }
+
+  const cuerpo = await respuesta.json().catch(() => null);
+
+  if (!respuesta.ok) {
+    const mensaje = cuerpo?.detail ?? `Error ${respuesta.status} al comunicarse con el servidor`;
+    throw new ApiError(mensaje, respuesta.status, cuerpo?.errores);
+  }
+
+  return cuerpo;
+}
 
 export const reservasService = {
-  // GET: Obtener todas las reservas
-  async getAll() {
-    const response = await fetch(API_URL);
-    if (!response.ok) {
-      throw new Error(`Error ${response.status}: No se pudieron obtener las reservas.`);
-    }
-    return await response.json();
+  getAll() {
+    return peticion(RESERVAS_URL);
   },
 
-  // POST: Crear una nueva reserva
-  async create(reserva) {
-    const response = await fetch(API_URL, {
+  create(reserva) {
+    return peticion(RESERVAS_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(reserva),
     });
-    if (!response.ok) {
-      throw new Error(`Error ${response.status}: No se pudo guardar la reserva.`);
-    }
-    return await response.json();
   },
 
-  // PUT: Actualizar una reserva existente
-  async update(id, reserva) {
-    const response = await fetch(`${API_URL}/${id}`, {
+  update(id, reserva) {
+    return peticion(`${RESERVAS_URL}/${id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(reserva),
     });
-    if (!response.ok) {
-      throw new Error(`Error ${response.status}: No se pudo actualizar la reserva.`);
-    }
-    return await response.json();
   },
 
-  // DELETE: Eliminar una reserva
-  async delete(id) {
-    const response = await fetch(`${API_URL}/${id}`, {
-      method: 'DELETE',
-    });
-    if (!response.ok) {
-      throw new Error(`Error ${response.status}: No se pudo eliminar la reserva.`);
-    }
-    return true;
-  }
+  delete(id) {
+    return peticion(`${RESERVAS_URL}/${id}`, { method: 'DELETE' });
+  },
 };
